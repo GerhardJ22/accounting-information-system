@@ -15,12 +15,14 @@ type DataTableProps<T> = {
   columns: Column<T>[];
   rows: T[];
   gridClassName: string;
+  getRowKey?: (row: T) => string | number;
 };
 
 export function DataTable<T>({
   columns,
   rows,
   gridClassName,
+  getRowKey,
 }: DataTableProps<T>) {
   return (
     <div className="w-full overflow-x-auto">
@@ -45,7 +47,7 @@ export function DataTable<T>({
       </div>
       {rows.map((row, index) => (
         <div
-          key={index}
+          key={getRowKey? getRowKey(row) : index}
           className={cn(
             "grid min-w-180 border-b border-border",
             gridClassName,
