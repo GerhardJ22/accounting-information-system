@@ -1,5 +1,5 @@
-
 import { NextResponse } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -109,6 +109,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const trimmedInvoiceNumber = invoiceNumber.trim();
+
     // Validate dates.
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -198,19 +200,140 @@ export async function POST(request: Request) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      message: "Invoice validation passed.",
+    // Verify that the customer belongs to the current user.
+    const customer = await prisma.customer.findFirst({
+      where: {
+        id: customerId,
+        userId: DEMO_USER_ID,
+      },
     });
+
+    if (!customer) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Customer not found.",
+        },
+        { status: 404 },
+      );
+    }
+
+    // Check whether the invoice number already exists.
+    const existingInvoice = await prisma.invoice.findFirst({
+      where: {
+        userId: DEMO_USER_ID,
+        invoiceNumber: trimmedInvoiceNumber,
+      },
+    });
+
+    if (existingInvoice) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invoice number already exists.",
+        },
+        { status: 409 },
+      );
+    }
+
+    // Calculate item subtotals and invoice total using Prisma Decimal.
+    let totalAmount = new Prisma.Decimal(0);
+
+    const invoiceItems = items.map((item) => {
+      const unitPrice = new Prisma.Decimal(item.unitPrice);
+
+      const subtotal = unitPrice.mul(item.quantity);
+
+      totalAmount = totalAmount.add(subtotal);
+
+      return {
+        description: item.description.trim(),
+        quantity: item.quantity,
+        unitPrice,
+        subtotal,
+      };
+    });
+
+    // Create invoice and invoice items together.
+    const createdInvoice = await prisma.invoice.create({
+      data: {
+        userId: DEMO_USER_ID,
+        customerId,
+        invoiceNumber: trimmedInvoiceNumber,
+        issueDate: new Date(`${issueDate}T00:00:00.000Z`),
+        dueDate: new Date(`${dueDate}T00:00:00.000Z`),
+        totalAmount,
+        status: "Pending",
+
+        items: {
+          create: invoiceItems,
+        },
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        items: true,
+      },
+    });
+
+    // Format the response consistently with the GET endpoint.
+    const formattedInvoice = {
+      id: createdInvoice.id,
+      userId: createdInvoice.userId,
+      customerId: createdInvoice.customerId,
+      invoiceNumber: createdInvoice.invoiceNumber,
+      totalAmount: createdInvoice.totalAmount.toString(),
+      status: createdInvoice.status,
+      issueDate: createdInvoice.issueDate.toISOString().slice(0, 10),
+      dueDate: createdInvoice.dueDate.toISOString().slice(0, 10),
+
+      customer: createdInvoice.customer,
+
+      items: createdInvoice.items.map((item) => ({
+        id: item.id,
+        invoiceId: item.invoiceId,
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice.toString(),
+        subtotal: item.subtotal.toString(),
+      })),
+    };
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: formattedInvoice,
+      },
+      { status: 201 },
+    );
   } catch (error) {
-    console.error("Failed to validate invoice:", error);
+    console.error("Failed to create invoice:", error);
+
+    // Handle duplicate invoice number conflicts.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invoice number already exists.",
+        },
+        { status: 409 },
+      );
+    }
 
     return NextResponse.json(
       {
         success: false,
-        message: "Invalid invoice request.",
+        message: "Failed to create invoice.",
       },
-      { status: 400 },
+      { status: 500 },
     );
   }
 }

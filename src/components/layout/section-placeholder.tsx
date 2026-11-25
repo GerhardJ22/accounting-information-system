@@ -10,7 +10,7 @@ export function SectionPlaceholder({
 }) {
   return (
     <AppShell active={active}>
-      <main className="px-[30px] py-8">
+      <main className="px-7.5 py-8">
         <h1 className="text-[22px] font-bold text-foreground">{title}</h1>
         <Card className="mt-4">
           <p className="text-xs text-muted">
