@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   Invoice,
   InvoiceApiResponse,
+  InvoiceDetailApiResponse,
   CreateInvoiceInput,
   CreateInvoiceApiResponse,
   InvoiceApiErrorResponse,
@@ -199,4 +200,48 @@ export function useInvoices() {
     deleteInvoice,
     recordPayment,
     };
+}
+
+export function useInvoice(invoiceId: number) {
+  const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchInvoice = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch(`/api/invoices/${invoiceId}`);
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const apiError = result as InvoiceApiErrorResponse;
+        throw new Error(apiError.message || "Failed to fetch invoice.");
+      }
+
+      const data = result as InvoiceDetailApiResponse;
+      setInvoice(data.data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [invoiceId]);
+
+  useEffect(() => {
+    fetchInvoice();
+  }, [fetchInvoice]);
+
+  return {
+    invoice,
+    loading,
+    error,
+    refetch: fetchInvoice,
+  };
 }
