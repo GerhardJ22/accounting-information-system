@@ -13,7 +13,17 @@ const periods = [
   { value: "this-year", label: "This Year" },
 ];
 
-export function Header() {
+type HeaderProps = {
+  title?: string;
+  subtitle?: string;
+  showActions?: boolean;
+};
+
+export function Header({
+  title = "Accounting Dashboard",
+  subtitle = "Overview of your financial metrics",
+  showActions = true,
+}: HeaderProps) {
   const [period, setPeriod] = useState("this-month");
 
   function exportReport() {
@@ -30,30 +40,38 @@ export function Header() {
   }
 
   return (
-    <header className="flex items-center justify-between border-b border-border bg-surface px-7.5 py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-7.5 py-3.5">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-[22px] font-bold leading-[29.33px] text-foreground">
-          Accounting Dashboard
+          {title}
         </h1>
-        <p className="text-xs text-muted">Overview of your financial metrics</p>
+        <p className="text-xs text-muted">{subtitle}</p>
       </div>
 
-      <div className="flex items-center gap-3">
-        <Select
-          aria-label="Reporting period"
-          icon="calendar"
-          value={period}
-          onChange={setPeriod}
-          options={periods}
-        />
-        <Button variant="primary" onClick={exportReport}>
-          <Icon name="download" className="size-3.5" />
-          Export Report
-        </Button>
-        <Button variant="secondary" onClick={() => window.alert("New transaction")}>
-          <Icon name="plus" className="size-3.5" />
-          New Transaction
-        </Button>
+      <div className="flex shrink-0 items-center gap-3">
+        {showActions ? (
+          <>
+            <Select
+              aria-label="Reporting period"
+              icon="calendar"
+              value={period}
+              onChange={setPeriod}
+              options={periods}
+            />
+            <Button variant="primary" onClick={exportReport}>
+              <Icon name="download" className="size-3.5" />
+              Export Report
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => window.alert("New transaction")}
+            >
+              <Icon name="plus" className="size-3.5" />
+              New Transaction
+            </Button>
+          </>
+        ) : null}
+
         <Avatar initials="A" name="Alex" role="Admin" />
       </div>
     </header>
