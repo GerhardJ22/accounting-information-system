@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { TransactionManagement } from "@/components/transactions/transaction-management";
 
 export default function TransactionsPage() {
-  return <SectionPlaceholder active="/transactions" title="Transactions" />;
+  return <TransactionManagement />;
 }

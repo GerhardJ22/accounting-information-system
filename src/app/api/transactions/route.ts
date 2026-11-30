@@ -206,6 +206,18 @@ export async function POST(request: Request) {
       );
     }
 
+    const expectedAccountType = type.toUpperCase();
+
+    if (account.accountType !== expectedAccountType) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `${type} transactions must use an ${expectedAccountType} account.`,
+        },
+        { status: 400 },
+      );
+    }
+
     // Check customer ownership if customerId was provided.
     if (customerId !== undefined && customerId !== null) {
       const customer = await prisma.customer.findFirst({
