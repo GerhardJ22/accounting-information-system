@@ -46,6 +46,11 @@ model UserProfile {
   @@map("USER_PROFILES")
 }
 
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
 // 3. CUSTOMERS
 model Customer {
   id            Int     @id @default(autoincrement())
@@ -54,6 +59,7 @@ model Customer {
   email         String? @db.VarChar(255)
   contactNumber String? @map("contact_number") @db.VarChar(30)
   address       String? @db.Text
+  status CustomerStatus @default(ACTIVE)
 
   user         User          @relation(fields: [userId], references: [id])
   invoices     Invoice[]

@@ -1,12 +1,9 @@
-
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
 
 // POST /api/invoices/[id]/payment
 export async function POST(
@@ -14,10 +11,23 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    // 1. Authenticate user.
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized. Please log in.",
+        },
+        { status: 401 },
+      );
+    }
+
     const { id } = await params;
     const invoiceId = Number(id);
 
-    // 1. Validate invoice ID.
+    // 2. Validate invoice ID.
     if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
       return NextResponse.json(
         {
@@ -28,8 +38,8 @@ export async function POST(
       );
     }
 
-    // 2. Parse payment details.
-    let body;
+    // 3. Parse payment details.
+    let body: unknown;
 
     try {
       body = await request.json();
@@ -43,10 +53,25 @@ export async function POST(
       );
     }
 
-    const { accountId, paymentMethod, transactionDate } = body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid payment details.",
+        },
+        { status: 400 },
+      );
+    }
 
-    // 3. Validate account ID.
-    if (!Number.isInteger(accountId) || accountId <= 0) {
+    const { accountId, paymentMethod, transactionDate } =
+      body as Record<string, unknown>;
+
+    // 4. Validate account ID.
+    if (
+      typeof accountId !== "number" ||
+      !Number.isInteger(accountId) ||
+      accountId <= 0
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -56,7 +81,7 @@ export async function POST(
       );
     }
 
-    // 4. Validate payment method.
+    // 5. Validate payment method.
     if (
       typeof paymentMethod !== "string" ||
       paymentMethod.trim() === "" ||
@@ -71,7 +96,7 @@ export async function POST(
       );
     }
 
-    // 5. Validate transaction date.
+    // 6. Validate transaction date.
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
     const isValidDate =
@@ -94,14 +119,13 @@ export async function POST(
       );
     }
 
-    
-    // 6. Process payment atomically.
+    // 7. Process payment atomically.
     const result = await prisma.$transaction(async (tx) => {
-      // Find invoice belonging to the current user.
+      // Find invoice belonging to the authenticated user.
       const invoice = await tx.invoice.findFirst({
         where: {
           id: invoiceId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
         include: {
           transaction: {
@@ -125,7 +149,7 @@ export async function POST(
       const account = await tx.account.findFirst({
         where: {
           id: accountId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
       });
 
@@ -136,7 +160,7 @@ export async function POST(
       // Create the corresponding income transaction.
       const incomeTransaction = await tx.transaction.create({
         data: {
-          userId: DEMO_USER_ID,
+          userId: user.id,
           accountId,
           customerId: invoice.customerId,
           invoiceId: invoice.id,
@@ -168,7 +192,7 @@ export async function POST(
       };
     });
 
-    // 7. Handle database operation results.
+    // 8. Handle database operation results.
     if (result.kind === "not-found") {
       return NextResponse.json(
         {
@@ -199,7 +223,7 @@ export async function POST(
       );
     }
 
-    // 8. Return successful payment response.
+    // 9. Return successful payment response.
     return NextResponse.json(
       {
         success: true,
@@ -226,10 +250,21 @@ export async function POST(
       },
       { status: 201 },
     );
-
-
   } catch (error) {
     console.error("Failed to process invoice payment:", error);
+
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "This invoice has already been paid.",
+        },
+        { status: 409 },
+      );
+    }
 
     return NextResponse.json(
       {

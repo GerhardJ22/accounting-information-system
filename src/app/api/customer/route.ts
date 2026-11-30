@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import type {
   Customer,
   CreateCustomerInput,
@@ -10,16 +11,24 @@ import type {
 
 export const runtime = "nodejs";
 
-// Temporary demo user ID.
-// Replace this with the authenticated user's ID when authentication is implemented.
-const DEMO_USER_ID = 1;
-
 // GET /api/customer
 export async function GET() {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Not authenticated.",
+        } satisfies ApiErrorResponse,
+        { status: 401 },
+      );
+    }
+
     const customers = await prisma.customer.findMany({
       where: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
       orderBy: {
         id: "desc",
@@ -56,6 +65,18 @@ export async function GET() {
 // POST /api/customer
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Not authenticated.",
+        } satisfies ApiErrorResponse,
+        { status: 401 },
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (
@@ -95,7 +116,7 @@ export async function POST(request: Request) {
 
     const customer = await prisma.customer.create({
       data: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
         name: input.name.trim(),
         email: input.email?.trim() || null,
         contactNumber: input.contactNumber?.trim() || null,

@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
 
 // GET /api/invoices/[id]
 export async function GET(
@@ -13,6 +11,17 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized. Please log in.",
+        },
+        { status: 401 },
+      );
+    }
     const { id } = await params;
     const invoiceId = Number(id);
 
@@ -31,7 +40,7 @@ export async function GET(
     const invoice = await prisma.invoice.findFirst({
       where: {
         id: invoiceId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
       include: {
         customer: {
@@ -103,6 +112,17 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized. Please log in.",
+        },
+        { status: 401 },
+      );
+    }
     const { id } = await params;
     const invoiceId = Number(id);
 
@@ -267,7 +287,7 @@ export async function PUT(
       const existingInvoice = await tx.invoice.findFirst({
         where: {
           id: invoiceId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
       });
 
@@ -284,7 +304,7 @@ export async function PUT(
       const customer = await tx.customer.findFirst({
         where: {
           id: customerId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
       });
 
@@ -295,7 +315,7 @@ export async function PUT(
       // Prevent duplicate invoice numbers.
       const duplicateInvoice = await tx.invoice.findFirst({
         where: {
-          userId: DEMO_USER_ID,
+          userId: user.id,
           invoiceNumber: trimmedInvoiceNumber,
           NOT: {
             id: invoiceId,
@@ -451,6 +471,17 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized. Please log in.",
+        },
+        { status: 401 },
+      );
+    }
     const { id } = await params;
     const invoiceId = Number(id);
 
@@ -470,7 +501,7 @@ export async function DELETE(
       const invoice = await tx.invoice.findFirst({
         where: {
           id: invoiceId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
         include: {
           transaction: {
@@ -498,7 +529,7 @@ export async function DELETE(
       await tx.invoice.deleteMany({
         where: {
           id: invoiceId,
-          userId: DEMO_USER_ID,
+          userId: user.id,
         },
       });
 
@@ -552,3 +583,4 @@ export async function DELETE(
     );
   }
 }
+

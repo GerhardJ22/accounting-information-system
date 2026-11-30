@@ -1,17 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
 
 // GET /api/transactions
 export async function GET() {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Not authenticated." },
+        { status: 401 },
+      );
+    }
+
     const transactions = await prisma.transaction.findMany({
       where: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
       include: {
         account: {
@@ -67,10 +74,18 @@ export async function GET() {
   }
 }
 
-
 // POST /api/transactions
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Not authenticated." },
+        { status: 401 },
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -125,7 +140,10 @@ export async function POST(request: Request) {
       Number(amount) <= 0
     ) {
       return NextResponse.json(
-        { success: false, message: "Amount must be a positive number with up to 2 decimal places." },
+        {
+          success: false,
+          message: "Amount must be a positive number with up to 2 decimal places.",
+        },
         { status: 400 },
       );
     }
@@ -173,11 +191,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check that the account belongs to the demo user.
+    // Check that the account belongs to the authenticated user.
     const account = await prisma.account.findFirst({
       where: {
         id: accountId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 
@@ -192,8 +210,8 @@ export async function POST(request: Request) {
     if (customerId !== undefined && customerId !== null) {
       const customer = await prisma.customer.findFirst({
         where: {
-          id: customerId as number,
-          userId: DEMO_USER_ID,
+          id: customerId,
+          userId: user.id,
         },
       });
 
@@ -209,8 +227,8 @@ export async function POST(request: Request) {
     if (supplierId !== undefined && supplierId !== null) {
       const supplier = await prisma.supplier.findFirst({
         where: {
-          id: supplierId as number,
-          userId: DEMO_USER_ID,
+          id: supplierId,
+          userId: user.id,
         },
       });
 
@@ -225,18 +243,22 @@ export async function POST(request: Request) {
     // Create the transaction.
     const transaction = await prisma.transaction.create({
       data: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
         accountId,
         customerId: customerId as number | null | undefined,
         supplierId: supplierId as number | null | undefined,
         type,
         amount,
         paymentMethod:
-          typeof paymentMethod === "string" ? paymentMethod.trim() || null : null,
+          typeof paymentMethod === "string"
+            ? paymentMethod.trim() || null
+            : null,
         transactionDate,
         category: category.trim(),
         description:
-          typeof description === "string" ? description.trim() || null : null,
+          typeof description === "string"
+            ? description.trim() || null
+            : null,
       },
       include: {
         account: {

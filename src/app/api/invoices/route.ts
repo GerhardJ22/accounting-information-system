@@ -1,18 +1,66 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
+type InvoiceItemInput = {
+  description: string;
+  quantity: number;
+  unitPrice: string;
+};
+
+function isInvoiceItem(value: unknown): value is InvoiceItemInput {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const item = value as Record<string, unknown>;
+
+  return (
+    typeof item.description === "string" &&
+    item.description.trim() !== "" &&
+    typeof item.quantity === "number" &&
+    Number.isInteger(item.quantity) &&
+    item.quantity > 0 &&
+    typeof item.unitPrice === "string" &&
+    /^\d+(\.\d{1,2})?$/.test(item.unitPrice) &&
+    Number.isFinite(Number(item.unitPrice))
+  );
+}
+
+function isValidDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+}
 
 // GET /api/invoices
 export async function GET() {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Not authenticated.",
+        },
+        { status: 401 },
+      );
+    }
+
     const invoices = await prisma.invoice.findMany({
       where: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
       orderBy: {
         issueDate: "desc",
@@ -71,7 +119,31 @@ export async function GET() {
 // POST /api/invoices
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Not authenticated.",
+        },
+        { status: 401 },
+      );
+    }
+
+    const body: unknown = await request.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid request body.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const data = body as Record<string, unknown>;
 
     const {
       customerId,
@@ -79,10 +151,11 @@ export async function POST(request: Request) {
       issueDate,
       dueDate,
       items,
-    } = body;
+    } = data;
 
     // Validate customer ID.
     if (
+      typeof customerId !== "number" ||
       !Number.isInteger(customerId) ||
       customerId <= 0
     ) {
@@ -112,21 +185,6 @@ export async function POST(request: Request) {
     const trimmedInvoiceNumber = invoiceNumber.trim();
 
     // Validate dates.
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-
-    const isValidDate = (value: unknown) => {
-      if (typeof value !== "string" || !dateRegex.test(value)) {
-        return false;
-      }
-
-      const date = new Date(`${value}T00:00:00.000Z`);
-
-      return (
-        !Number.isNaN(date.getTime()) &&
-        date.toISOString().slice(0, 10) === value
-      );
-    };
-
     if (!isValidDate(issueDate) || !isValidDate(dueDate)) {
       return NextResponse.json(
         {
@@ -147,6 +205,7 @@ export async function POST(request: Request) {
       );
     }
 
+
     // Validate invoice items.
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
@@ -159,9 +218,21 @@ export async function POST(request: Request) {
     }
 
     for (const item of items) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Invalid invoice item.",
+          },
+          { status: 400 },
+        );
+      }
+
+      const invoiceItem = item as Record<string, unknown>;
+
       if (
-        typeof item.description !== "string" ||
-        item.description.trim() === ""
+        typeof invoiceItem.description !== "string" ||
+        invoiceItem.description.trim() === ""
       ) {
         return NextResponse.json(
           {
@@ -173,8 +244,9 @@ export async function POST(request: Request) {
       }
 
       if (
-        !Number.isInteger(item.quantity) ||
-        item.quantity <= 0
+        typeof invoiceItem.quantity !== "number" ||
+        !Number.isInteger(invoiceItem.quantity) ||
+        invoiceItem.quantity <= 0
       ) {
         return NextResponse.json(
           {
@@ -186,9 +258,9 @@ export async function POST(request: Request) {
       }
 
       if (
-        typeof item.unitPrice !== "string" ||
-        !/^\d+(\.\d{1,2})?$/.test(item.unitPrice) ||
-        !Number.isFinite(Number(item.unitPrice))
+        typeof invoiceItem.unitPrice !== "string" ||
+        !/^\d+(\.\d{1,2})?$/.test(invoiceItem.unitPrice) ||
+        !Number.isFinite(Number(invoiceItem.unitPrice))
       ) {
         return NextResponse.json(
           {
@@ -200,11 +272,13 @@ export async function POST(request: Request) {
       }
     }
 
-    // Verify that the customer belongs to the current user.
+    const validItems = items as InvoiceItemInput[];
+
+    // Verify that the customer belongs to the authenticated user.
     const customer = await prisma.customer.findFirst({
       where: {
         id: customerId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 
@@ -218,10 +292,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check whether the invoice number already exists.
+    // Check whether the invoice number already exists for this user.
     const existingInvoice = await prisma.invoice.findFirst({
       where: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
         invoiceNumber: trimmedInvoiceNumber,
       },
     });
@@ -239,9 +313,8 @@ export async function POST(request: Request) {
     // Calculate item subtotals and invoice total using Prisma Decimal.
     let totalAmount = new Prisma.Decimal(0);
 
-    const invoiceItems = items.map((item) => {
+    const invoiceItems = validItems.map((item) => {
       const unitPrice = new Prisma.Decimal(item.unitPrice);
-
       const subtotal = unitPrice.mul(item.quantity);
 
       totalAmount = totalAmount.add(subtotal);
@@ -257,7 +330,7 @@ export async function POST(request: Request) {
     // Create invoice and invoice items together.
     const createdInvoice = await prisma.invoice.create({
       data: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
         customerId,
         invoiceNumber: trimmedInvoiceNumber,
         issueDate: new Date(`${issueDate}T00:00:00.000Z`),

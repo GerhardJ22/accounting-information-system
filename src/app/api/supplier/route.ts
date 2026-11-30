@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import type {
   CreateSupplierInput,
   SupplierApiErrorResponse,
@@ -7,15 +8,24 @@ import type {
 
 export const runtime = "nodejs";
 
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
-
 // GET /api/supplier
 export async function GET() {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json<SupplierApiErrorResponse>(
+        {
+          success: false,
+          message: "Not authenticated.",
+        },
+        { status: 401 },
+      );
+    }
+
     const suppliers = await prisma.supplier.findMany({
       where: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
       orderBy: {
         id: "desc",
@@ -42,6 +52,18 @@ export async function GET() {
 // POST /api/supplier
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json<SupplierApiErrorResponse>(
+        {
+          success: false,
+          message: "Not authenticated.",
+        },
+        { status: 401 },
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (
@@ -70,7 +92,9 @@ export async function POST(request: Request) {
 
     if (
       optionalFields.some(
-        (field) => field !== undefined && field !== null &&
+        (field) =>
+          field !== undefined &&
+          field !== null &&
           typeof field !== "string",
       )
     ) {
@@ -85,7 +109,7 @@ export async function POST(request: Request) {
 
     const supplier = await prisma.supplier.create({
       data: {
-        userId: DEMO_USER_ID,
+        userId: user.id,
         companyName: input.companyName.trim(),
         email: input.email?.trim() || null,
         contactNumber: input.contactNumber?.trim() || null,

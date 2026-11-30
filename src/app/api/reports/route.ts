@@ -1,11 +1,8 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
 
 // Validate YYYY-MM-DD and ensure it represents a real calendar date.
 function isValidDate(value: string): boolean {
@@ -22,7 +19,6 @@ function isValidDate(value: string): boolean {
 }
 
 // Convert a decimal amount into integer cents.
-// This avoids floating-point arithmetic errors.
 function toCents(amount: string): bigint {
   const [whole, fraction = ""] = amount.split(".");
   const cents = fraction.padEnd(2, "0").slice(0, 2);
@@ -46,12 +42,25 @@ function fromCents(amount: bigint): string {
 // GET /api/reports?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
 export async function GET(request: Request) {
   try {
+    // 1. Authenticate user.
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized. Please log in.",
+        },
+        { status: 401 },
+      );
+    }
+
     const { searchParams } = new URL(request.url);
 
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
 
-    // Validate required date parameters.
+    // 2. Validate required date parameters.
     if (!startDate || !endDate) {
       return NextResponse.json(
         {
@@ -82,15 +91,21 @@ export async function GET(request: Request) {
       );
     }
 
+    // 3. Create date filter for the authenticated user.
+    const endDateExclusive = new Date(
+      `${endDate}T00:00:00.000Z`,
+    );
+    endDateExclusive.setUTCDate(endDateExclusive.getUTCDate() + 1);
+
     const dateFilter = {
-      userId: DEMO_USER_ID,
+      userId: user.id,
       transactionDate: {
         gte: new Date(`${startDate}T00:00:00.000Z`),
-        lte: new Date(`${endDate}T00:00:00.000Z`),
+        lt: endDateExclusive,
       },
     };
 
-    // Retrieve income, expenses, and category breakdowns.
+    // 4. Retrieve income, expenses, and category breakdowns.
     const [incomeResult, expenseResult, transactionCount, categoryResults] =
       await Promise.all([
         prisma.transaction.aggregate({
@@ -135,7 +150,7 @@ export async function GET(request: Request) {
     const totalExpenses =
       expenseResult._sum.amount?.toString() ?? "0.00";
 
-    // Calculate net profit using exact integer-cent arithmetic.
+    // 5. Calculate net profit using integer-cent arithmetic.
     const netProfit =
       toCents(totalIncome) - toCents(totalExpenses);
 
@@ -153,6 +168,7 @@ export async function GET(request: Request) {
         amount: item._sum.amount?.toString() ?? "0.00",
       }));
 
+    // 6. Return financial report.
     return NextResponse.json({
       success: true,
       data: {

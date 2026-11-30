@@ -1,21 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
-// Temporary demo user until authentication is implemented.
-const DEMO_USER_ID = 1;
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
 
 // PUT /api/transactions/[id]
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string }> },
+  { params }: RouteContext,
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Not authenticated." },
+        { status: 401 },
+      );
+    }
+
     const { id } = await params;
     const transactionId = Number(id);
 
-    // Validate transaction ID.
     if (!Number.isInteger(transactionId) || transactionId <= 0) {
       return NextResponse.json(
         { success: false, message: "Invalid transaction ID." },
@@ -23,11 +33,11 @@ export async function PUT(
       );
     }
 
-    // Check whether the transaction exists and belongs to the demo user.
+    // Check transaction ownership.
     const existingTransaction = await prisma.transaction.findFirst({
       where: {
         id: transactionId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 
@@ -92,7 +102,10 @@ export async function PUT(
       Number(amount) <= 0
     ) {
       return NextResponse.json(
-        { success: false, message: "Amount must be a positive number with up to 2 decimal places." },
+        {
+          success: false,
+          message: "Amount must be a positive number with up to 2 decimal places.",
+        },
         { status: 400 },
       );
     }
@@ -146,7 +159,7 @@ export async function PUT(
     const account = await prisma.account.findFirst({
       where: {
         id: accountId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 
@@ -161,8 +174,8 @@ export async function PUT(
     if (customerId !== undefined && customerId !== null) {
       const customer = await prisma.customer.findFirst({
         where: {
-          id: customerId as number,
-          userId: DEMO_USER_ID,
+          id: customerId,
+          userId: user.id,
         },
       });
 
@@ -178,8 +191,8 @@ export async function PUT(
     if (supplierId !== undefined && supplierId !== null) {
       const supplier = await prisma.supplier.findFirst({
         where: {
-          id: supplierId as number,
-          userId: DEMO_USER_ID,
+          id: supplierId,
+          userId: user.id,
         },
       });
 
@@ -191,10 +204,11 @@ export async function PUT(
       }
     }
 
-    // Update the transaction.
-    const updatedTransaction = await prisma.transaction.update({
+    // Update only the authenticated user's transaction.
+    const updateResult = await prisma.transaction.updateMany({
       where: {
         id: transactionId,
+        userId: user.id,
       },
       data: {
         accountId,
@@ -212,6 +226,20 @@ export async function PUT(
           typeof description === "string"
             ? description.trim() || null
             : null,
+      },
+    });
+
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { success: false, message: "Transaction not found." },
+        { status: 404 },
+      );
+    }
+
+    const updatedTransaction = await prisma.transaction.findFirst({
+      where: {
+        id: transactionId,
+        userId: user.id,
       },
       include: {
         account: {
@@ -231,6 +259,13 @@ export async function PUT(
         },
       },
     });
+
+    if (!updatedTransaction) {
+      return NextResponse.json(
+        { success: false, message: "Transaction not found." },
+        { status: 404 },
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -267,9 +302,18 @@ export async function PUT(
 // DELETE /api/transactions/[id]
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> },
+  { params }: RouteContext,
 ) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Not authenticated." },
+        { status: 401 },
+      );
+    }
+
     const { id } = await params;
     const transactionId = Number(id);
 
@@ -281,11 +325,11 @@ export async function DELETE(
       );
     }
 
-    // Find the transaction belonging to the demo user.
+    // Find the transaction belonging to the authenticated user.
     const existingTransaction = await prisma.transaction.findFirst({
       where: {
         id: transactionId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 
@@ -308,11 +352,11 @@ export async function DELETE(
       );
     }
 
-    // Delete only if the transaction belongs to the demo user.
+    // Delete only the authenticated user's transaction.
     const deletedTransaction = await prisma.transaction.deleteMany({
       where: {
         id: transactionId,
-        userId: DEMO_USER_ID,
+        userId: user.id,
       },
     });
 

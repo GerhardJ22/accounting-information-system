@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -19,12 +20,53 @@ type HeaderProps = {
   showActions?: boolean;
 };
 
+type CurrentUser = {
+  id: number;
+  username: string;
+  email: string;
+};
+
 export function Header({
   title = "Accounting Dashboard",
   subtitle = "Overview of your financial metrics",
   showActions = true,
 }: HeaderProps) {
+  const router = useRouter();
+
   const [period, setPeriod] = useState("this-month");
+  const [user, setUser] = useState<CurrentUser | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCurrentUser() {
+      try {
+        const response = await fetch("/api/auth/me", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) return;
+
+        const result = await response.json();
+
+        if (active && result.success && result.data) {
+          setUser(result.data);
+        }
+      } catch (error) {
+        console.error("Failed to load current user:", error);
+      }
+    }
+
+    loadCurrentUser();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const initials = user?.username
+    ? user.username.slice(0, 2).toUpperCase()
+    : "?";
 
   function exportReport() {
     const blob = new Blob(
@@ -58,10 +100,12 @@ export function Header({
               onChange={setPeriod}
               options={periods}
             />
+
             <Button variant="primary" onClick={exportReport}>
               <Icon name="download" className="size-3.5" />
               Export Report
             </Button>
+
             <Button
               variant="secondary"
               onClick={() => window.alert("New transaction")}
@@ -72,7 +116,11 @@ export function Header({
           </>
         ) : null}
 
-        <Avatar initials="A" name="Alex" role="Admin" />
+        <Avatar
+          initials={initials}
+          name={user?.username ?? "Loading..."}
+          role={user?.email ?? ""}
+        />
       </div>
     </header>
   );
