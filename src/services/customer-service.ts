@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
   Customer,
+  CustomerStatusFilter,
   CreateCustomerInput,
   CustomerApiResponse,
   CreateCustomerApiResponse,
@@ -14,30 +15,41 @@ export function useCustomers() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refetch = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  const refetch = useCallback(
+    async (status: CustomerStatusFilter = "ALL") => {
+      try {
+        setLoading(true);
+        setError(null);
 
-      const response = await fetch("/api/customer");
-      const result: CustomerApiResponse | ApiErrorResponse =
-        await response.json();
+        const query =
+          status === "ALL"
+            ? ""
+            : `?status=${encodeURIComponent(status)}`;
 
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.success ? "Failed to fetch customers." : result.message,
+        const response = await fetch(`/api/customer${query}`, {
+          cache: "no-store",
+        });
+
+        const result: CustomerApiResponse | ApiErrorResponse =
+          await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.success ? "Failed to fetch customers." : result.message,
+          );
+        }
+
+        setCustomers(result.data);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Unable to fetch customers.",
         );
+      } finally {
+        setLoading(false);
       }
-
-      setCustomers(result.data);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to fetch customers.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     void refetch();
@@ -97,4 +109,101 @@ export function useCreateCustomer() {
     loading,
     error,
   };
+}
+
+
+export function useUpdateCustomer() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const updateCustomer = useCallback(
+    async (
+      id: number,
+      input: CreateCustomerInput,
+    ): Promise<Customer | null> => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch(`/api/customer/${id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(input),
+        });
+
+        const result:
+          | CreateCustomerApiResponse
+          | ApiErrorResponse = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.success
+              ? "Failed to update customer."
+              : result.message,
+          );
+        }
+
+        return result.data;
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to update customer.",
+        );
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  return { updateCustomer, loading, error };
+}
+
+export function useDeleteCustomer() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const deleteCustomer = useCallback(
+    async (id: number): Promise<boolean> => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch(`/api/customer/${id}`, {
+          method: "DELETE",
+        });
+
+        const result: ApiErrorResponse | {
+          success: true;
+          message: string;
+        } = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.success
+              ? "Failed to delete customer."
+              : result.message,
+          );
+        }
+
+        return true;
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to delete customer.",
+        );
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  return { deleteCustomer, loading, error };
 }

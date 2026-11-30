@@ -12,7 +12,8 @@ import type {
 export const runtime = "nodejs";
 
 // GET /api/customer
-export async function GET() {
+// Supports: ?status=ACTIVE, ?status=INACTIVE, ?status=ALL
+export async function GET(request: Request) {
   try {
     const user = await getCurrentUser();
 
@@ -26,9 +27,33 @@ export async function GET() {
       );
     }
 
+    const { searchParams } = new URL(request.url);
+    const rawStatus = searchParams.get("status");
+
+    if (
+      rawStatus &&
+      rawStatus !== "ALL" &&
+      rawStatus !== "ACTIVE" &&
+      rawStatus !== "INACTIVE"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid customer status filter.",
+        } satisfies ApiErrorResponse,
+        { status: 400 },
+      );
+    }
+
+    const customerStatus =
+      rawStatus === "ACTIVE" || rawStatus === "INACTIVE"
+        ? rawStatus
+        : undefined;
+
     const customers = await prisma.customer.findMany({
       where: {
         userId: user.id,
+        ...(customerStatus ? { status: customerStatus } : {}),
       },
       orderBy: {
         id: "desc",
@@ -42,6 +67,7 @@ export async function GET() {
       email: customer.email,
       contactNumber: customer.contactNumber,
       address: customer.address,
+      status: customer.status,
     }));
 
     const response: CustomerApiResponse = {
@@ -98,12 +124,18 @@ export async function POST(request: Request) {
     const input = body as CreateCustomerInput;
 
     if (
-      (input.email !== undefined && input.email !== null &&
+      (input.email !== undefined &&
+        input.email !== null &&
         typeof input.email !== "string") ||
-      (input.contactNumber !== undefined && input.contactNumber !== null &&
+      (input.contactNumber !== undefined &&
+        input.contactNumber !== null &&
         typeof input.contactNumber !== "string") ||
-      (input.address !== undefined && input.address !== null &&
-        typeof input.address !== "string")
+      (input.address !== undefined &&
+        input.address !== null &&
+        typeof input.address !== "string") ||
+      (input.status !== undefined &&
+        input.status !== "ACTIVE" &&
+        input.status !== "INACTIVE")
     ) {
       return NextResponse.json(
         {
@@ -121,6 +153,7 @@ export async function POST(request: Request) {
         email: input.email?.trim() || null,
         contactNumber: input.contactNumber?.trim() || null,
         address: input.address?.trim() || null,
+        status: input.status ?? "ACTIVE",
       },
     });
 
@@ -131,6 +164,7 @@ export async function POST(request: Request) {
       email: customer.email,
       contactNumber: customer.contactNumber,
       address: customer.address,
+      status: customer.status,
     };
 
     const response: CreateCustomerApiResponse = {

@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { CustomerManagement } from "@/components/customers/customer-management";
 
 export default function CustomersPage() {
-  return <SectionPlaceholder active="/customers" title="Customers" />;
+  return <CustomerManagement />;
 }
