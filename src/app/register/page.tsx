@@ -103,9 +103,9 @@ export default function RegisterPage() {
     <main className="grid min-h-screen grid-cols-1 lg:grid-cols-[48%_52%]">
 
       {/* Left branding panel */}
-      <section className="relative hidden min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#101a34] via-[#172b5a] to-[#244b9b] px-12 text-center text-white lg:flex">
+      <section className="relative hidden min-h-screen flex-col items-center justify-center overflow-hidden bg-linear-to-br from-[#101a34] via-[#172b5a] to-[#244b9b] px-12 text-center text-white lg:flex">
 
-        <div className="mb-10 flex h-16 w-16 items-center justify-center rounded-sm bg-gradient-to-br from-[#3b82f6] to-[#06b6d4] text-4xl font-bold shadow-lg">
+        <div className="mb-10 flex h-16 w-16 items-center justify-center rounded-sm bg-linear-to-br from-[#3b82f6] to-[#06b6d4] text-4xl font-bold shadow-lg">
           $
         </div>
 
@@ -126,11 +126,11 @@ export default function RegisterPage() {
       {/* Right registration panel */}
       <section className="flex min-h-screen items-center justify-center bg-[#eef3ff] px-5 py-10 sm:px-10">
 
-        <div className="w-full max-w-[478px]">
+        <div className="w-full max-w-119.5">
 
           {/* Mobile branding */}
           <div className="mb-8 text-center lg:hidden">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm bg-gradient-to-br from-[#3b82f6] to-[#06b6d4] text-2xl font-bold text-white">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm bg-linear-to-br from-[#3b82f6] to-[#06b6d4] text-2xl font-bold text-white">
               $
             </div>
             <h1 className="text-xl font-bold">Accounts Pro</h1>

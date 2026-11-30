@@ -84,7 +84,7 @@ export function CustomerList() {
           <h2 className="text-lg font-semibold">Customers</h2>
 
           <button
-            onClick={refetch}
+            onClick={() => void refetch()}
             className="rounded-md border px-3 py-2 text-sm"
           >
             Refresh
@@ -96,7 +96,7 @@ export function CustomerList() {
         ) : error ? (
           <div>
             <p>{error}</p>
-            <button onClick={refetch}>Try again</button>
+            <button onClick={() => void refetch()}>Try again</button>
           </div>
         ) : customers.length === 0 ? (
           <p>No customers found.</p>
