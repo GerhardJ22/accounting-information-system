@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { SupplierManagement } from "@/components/suppliers/supplier-management";
 
 export default function SuppliersPage() {
-  return <SectionPlaceholder active="/suppliers" title="Suppliers" />;
+  return <SupplierManagement />;
 }
