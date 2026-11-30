@@ -48,6 +48,18 @@ export async function PUT(
       );
     }
 
+    // Prevent direct editing of invoice-linked transactions.
+    if (existingTransaction.invoiceId !== null) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Invoice-linked transactions cannot be edited directly. Please manage the payment through the invoice.",
+        },
+        { status: 409 },
+      );
+    }
+
     const body: unknown = await request.json();
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -167,6 +179,17 @@ export async function PUT(
       return NextResponse.json(
         { success: false, message: "Account not found." },
         { status: 404 },
+      );
+    }
+    const expectedAccountType = type.toUpperCase();
+
+    if (account.accountType !== expectedAccountType) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `${type} transactions must use an ${expectedAccountType} account.`,
+        },
+        { status: 400 },
       );
     }
 
