@@ -10,7 +10,7 @@ const mainNav: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Dashboard", icon: "dashboard" },
   { href: "/customers", label: "Customers", icon: "customers" },
   { href: "/suppliers", label: "Suppliers", icon: "suppliers" },
-  { href: "/accounts", label: "Accounts", icon: "settings" },
+  // { href: "/accounts", label: "Accounts", icon: "settings" },
   { href: "/transactions", label: "Transactions", icon: "transactions" },
   { href: "/invoices", label: "Invoices", icon: "invoices" },
   { href: "/reports", label: "Reports", icon: "reports" },
