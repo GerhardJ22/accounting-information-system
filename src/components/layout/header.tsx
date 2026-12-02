@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Select } from "@/components/ui/select";
+import type { DashboardPeriod } from "@/types/dashboard";
 
 const periods = [
   { value: "this-month", label: "This Month" },
@@ -18,6 +19,9 @@ type HeaderProps = {
   title?: string;
   subtitle?: string;
   showActions?: boolean;
+  showPeriodSelector?: boolean;
+  period?: DashboardPeriod;
+  onPeriodChange?: (period: DashboardPeriod) => void;
 };
 
 type CurrentUser = {
@@ -30,10 +34,24 @@ export function Header({
   title = "Accounting Dashboard",
   subtitle = "Overview of your financial metrics",
   showActions = true,
+  showPeriodSelector = true,
+  period,
+  onPeriodChange,
 }: HeaderProps) {
   const router = useRouter();
 
-  const [period, setPeriod] = useState("this-month");
+  const [localPeriod, setLocalPeriod] =
+    useState<DashboardPeriod>("this-month");
+
+  const selectedPeriod = period ?? localPeriod;
+
+  function handlePeriodChange(value: string) {
+    const nextPeriod = value as DashboardPeriod;
+
+    setLocalPeriod(nextPeriod);
+    onPeriodChange?.(nextPeriod);
+  }
+
   const [user, setUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
@@ -91,16 +109,18 @@ export function Header({
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
+        {showPeriodSelector ? (
+          <Select
+            aria-label="Reporting period"
+            icon="calendar"
+            value={selectedPeriod}
+            onChange={handlePeriodChange}
+            options={periods}
+          />
+        ) : null}
+
         {showActions ? (
           <>
-            <Select
-              aria-label="Reporting period"
-              icon="calendar"
-              value={period}
-              onChange={setPeriod}
-              options={periods}
-            />
-
             <Button variant="primary" onClick={exportReport}>
               <Icon name="download" className="size-3.5" />
               Export Report

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Header } from "@/components/layout/header";
 import { Sidebar } from "@/components/layout/sidebar";
+import type { DashboardPeriod } from "@/types/dashboard";
 
 type AppShellProps = {
   active: string;
@@ -9,6 +10,9 @@ type AppShellProps = {
   headerTitle?: string;
   headerSubtitle?: string;
   headerShowActions?: boolean;
+  headerShowPeriodSelector?: boolean;
+  headerPeriod?: DashboardPeriod;
+  onHeaderPeriodChange?: (period: DashboardPeriod) => void;
 };
 
 export function AppShell({
@@ -18,6 +22,9 @@ export function AppShell({
   headerTitle,
   headerSubtitle,
   headerShowActions,
+  headerShowPeriodSelector = true,
+  headerPeriod,
+  onHeaderPeriodChange,
 }: AppShellProps) {
   return (
     <div className="flex h-screen items-stretch overflow-hidden bg-background">
@@ -28,6 +35,9 @@ export function AppShell({
             title={headerTitle}
             subtitle={headerSubtitle}
             showActions={headerShowActions}
+            showPeriodSelector={headerShowPeriodSelector}
+            period={headerPeriod}
+            onPeriodChange={onHeaderPeriodChange}
           />
         ) : null}
         {children}

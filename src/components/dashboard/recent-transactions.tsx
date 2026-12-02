@@ -21,6 +21,14 @@ type ApiResponse = {
   message?: string;
 };
 
+type DashboardApiResponse = {
+  success: boolean;
+  data?: {
+    currency: string;
+  };
+  message?: string;
+};
+
 const formatDate = (date: string) => {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -29,88 +37,110 @@ const formatDate = (date: string) => {
   }).format(new Date(date));
 };
 
-const formatAmount = (amount: string, type: Transaction["type"]) => {
+const formatAmount = (
+  amount: string,
+  type: Transaction["type"],
+  currency: string,
+) => {
   const value = new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency,
   }).format(Math.abs(Number(amount)));
 
   return type === "Income" ? `+${value}` : `-${value}`;
 };
 
-const columns: Column<Transaction>[] = [
-  {
-    key: "date",
-    header: "Date",
-    cell: (row) => (
-      <span className="text-muted-foreground">
-        {formatDate(row.date)}
-      </span>
-    ),
-  },
-  {
-    key: "description",
-    header: "Description",
-    cell: (row) => (
-      <span className="font-medium text-foreground">
-        {row.description || "No description"}
-      </span>
-    ),
-  },
-  {
-    key: "type",
-    header: "Type",
-    cell: (row) => (
-      <Badge tone={row.type === "Income" ? "success" : "danger"}>
-        {row.type}
-      </Badge>
-    ),
-  },
-  {
-    key: "account",
-    header: "Account",
-    cell: (row) => (
-      <span className="text-muted-foreground">{row.account}</span>
-    ),
-  },
-  {
-    key: "amount",
-    header: "Amount",
-    align: "right",
-    cell: (row) => (
-      <span
-        className={cn(
-          "font-semibold",
-          row.type === "Income" ? "text-success" : "text-danger",
-        )}
-      >
-        {formatAmount(row.amount, row.type)}
-      </span>
-    ),
-  },
-];
-
 export function RecentTransactions() {
   const [rows, setRows] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState("USD");
+
+  const columns: Column<Transaction>[] = [
+    {
+      key: "date",
+      header: "Date",
+      cell: (row) => (
+        <span className="text-muted-foreground">
+          {formatDate(row.date)}
+        </span>
+      ),
+    },
+    {
+      key: "description",
+      header: "Description",
+      cell: (row) => (
+        <span className="font-medium text-foreground">
+          {row.description || "No description"}
+        </span>
+      ),
+    },
+    {
+      key: "type",
+      header: "Type",
+      cell: (row) => (
+        <Badge tone={row.type === "Income" ? "success" : "danger"}>
+          {row.type}
+        </Badge>
+      ),
+    },
+    {
+      key: "account",
+      header: "Account",
+      cell: (row) => (
+        <span className="text-muted-foreground">{row.account}</span>
+      ),
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      cell: (row) => (
+        <span
+          className={cn(
+            "font-semibold",
+            row.type === "Income" ? "text-success" : "text-danger",
+          )}
+        >
+          {formatAmount(row.amount, row.type, currency)}
+        </span>
+      ),
+    },
+  ];
 
   useEffect(() => {
     async function fetchTransactions() {
       try {
-        const response = await fetch("/api/transactions");
+        const [transactionResponse, dashboardResponse] =
+          await Promise.all([
+            fetch("/api/transactions"),
+            fetch("/api/dashboard"),
+          ]);
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch transactions.");
+        const [transactionResult, dashboardResult]: [
+          ApiResponse,
+          DashboardApiResponse,
+        ] = await Promise.all([
+          transactionResponse.json(),
+          dashboardResponse.json(),
+        ]);
+
+        if (!transactionResponse.ok || !transactionResult.success) {
+          throw new Error(
+            transactionResult.message || "Failed to fetch transactions.",
+          );
         }
 
-        const result: ApiResponse = await response.json();
-
-        if (!result.success) {
-          throw new Error(result.message || "Something went wrong.");
+        if (!dashboardResponse.ok || !dashboardResult.success) {
+          throw new Error(
+            dashboardResult.message || "Failed to fetch currency.",
+          );
         }
 
-        setRows(result.data ?? []);
+        setCurrency(dashboardResult.data?.currency ?? "USD");
+
+        // API returns newest transactions first.
+        setRows((transactionResult.data ?? []).slice(0, 5));
       } catch (err) {
         setError(
           err instanceof Error
