@@ -157,12 +157,23 @@ export function InvoiceList() {
       key: "actions",
       header: "ACTIONS",
       cell: (invoice) => (
-        <Link
-          href={`/invoices/${invoice.id}`}
-          className="text-xs font-semibold text-brand hover:underline"
-        >
-          View
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/invoices/${invoice.id}`}
+            className="text-xs font-semibold text-brand hover:underline"
+          >
+            View
+          </Link>
+
+          {invoice.status !== "Paid" && (
+            <Link
+              href={`/invoices/${invoice.id}/edit`}
+              className="text-xs font-semibold text-muted hover:text-brand hover:underline"
+            >
+              Edit
+            </Link>
+          )}
+        </div>
       ),
     },
   ];

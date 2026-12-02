@@ -7,9 +7,17 @@ import { useCustomers } from "@/services/customer-service";
 import { useInvoices } from "@/services/invoice-service";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import type { CreateInvoiceItemInput } from "@/types/invoice";
+import type {
+  CreateInvoiceItemInput,
+  Invoice,
+} from "@/types/invoice";
+
 
 type InvoiceItemForm = CreateInvoiceItemInput;
+type InvoiceFormProps = {
+  invoiceId?: number;
+  initialInvoice?: Invoice;
+};
 
 const createEmptyItem = (): InvoiceItemForm => ({
   description: "",
@@ -32,18 +40,39 @@ const inputClass =
 
 const labelClass = "mb-1.5 block text-xs font-semibold text-foreground";
 
-export function InvoiceForm() {
+export function InvoiceForm({
+  invoiceId,
+  initialInvoice,
+}: InvoiceFormProps) {
   const router = useRouter();
   const { customers, loading: customersLoading } = useCustomers();
-  const { createInvoice } = useInvoices();
+  const { createInvoice, updateInvoice } = useInvoices();
 
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [customerId, setCustomerId] = useState("");
-  const [issueDate, setIssueDate] = useState(getTodayDate);
-  const [dueDate, setDueDate] = useState("");
-  const [items, setItems] = useState<InvoiceItemForm[]>([
-    createEmptyItem(),
-  ]);
+  const [invoiceNumber, setInvoiceNumber] = useState(
+    initialInvoice?.invoiceNumber ?? "",
+  );
+
+  const [customerId, setCustomerId] = useState(
+    initialInvoice ? String(initialInvoice.customerId) : "",
+  );
+
+  const [issueDate, setIssueDate] = useState(
+    initialInvoice?.issueDate ?? getTodayDate(),
+  );
+
+  const [dueDate, setDueDate] = useState(
+    initialInvoice?.dueDate ?? "",
+  );
+
+  const [items, setItems] = useState<InvoiceItemForm[]>(
+    initialInvoice
+      ? initialInvoice.items.map((item) => ({
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        }))
+      : [createEmptyItem()],
+  );
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,17 +148,23 @@ export function InvoiceForm() {
     try {
       setSaving(true);
 
-      await createInvoice({
-        customerId: Number(customerId),
-        invoiceNumber: invoiceNumber.trim(),
-        issueDate,
-        dueDate,
-        items: items.map((item) => ({
-          description: item.description.trim(),
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        })),
-      });
+      const invoiceInput = {
+  customerId: Number(customerId),
+  invoiceNumber: invoiceNumber.trim(),
+  issueDate,
+  dueDate,
+  items: items.map((item) => ({
+    description: item.description.trim(),
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+  })),
+        };
+
+        if (invoiceId) {
+          await updateInvoice(invoiceId, invoiceInput);
+        } else {
+          await createInvoice(invoiceInput);
+        }
 
       router.push("/invoices");
     } catch (err) {
@@ -356,7 +391,11 @@ export function InvoiceForm() {
           type="submit"
           disabled={saving || customersLoading || customers.length === 0}
         >
-          {saving ? "Saving..." : "Save Invoice"}
+          {saving
+            ? "Saving..."
+            : invoiceId
+              ? "Update Invoice"
+              : "Save Invoice"}
         </Button>
       </div>
     </form>
