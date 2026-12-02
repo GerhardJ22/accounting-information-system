@@ -1,5 +1,12 @@
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { SettingsForm } from "@/components/settings/settings-form";
+import { AppShell } from "@/components/layout/app-shell";
 
 export default function SettingsPage() {
-  return <SectionPlaceholder active="/settings" title="Settings" />;
+  return (
+    <AppShell active="/settings">
+      <main className="p-8">
+        <SettingsForm />
+      </main>
+    </AppShell>
+  );
 }
