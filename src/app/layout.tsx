@@ -9,7 +9,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Accounting Dashboard",
+  title: "Accounting System",
   description: "Overview of your financial metrics",
 };
 
