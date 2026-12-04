@@ -11,6 +11,7 @@ import type {
 } from "@/types/transaction";
 
 export function useTransactions() {
+  const [currency, setCurrency] = useState("USD");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export function useTransactions() {
       }
 
       setTransactions(result.data);
+      setCurrency(result.currency);
     } catch (err) {
       setError(
         err instanceof Error
@@ -51,6 +53,7 @@ export function useTransactions() {
 
   return {
     transactions,
+    currency,
     loading,
     error,
     refetch,
