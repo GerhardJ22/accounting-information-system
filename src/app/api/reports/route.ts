@@ -106,8 +106,13 @@ export async function GET(request: Request) {
     };
 
     // 4. Retrieve income, expenses, and category breakdowns.
-    const [incomeResult, expenseResult, transactionCount, categoryResults] =
-      await Promise.all([
+    const [
+      incomeResult,
+      expenseResult,
+      transactionCount,
+      categoryResults,
+      profile,
+    ] = await Promise.all([
         prisma.transaction.aggregate({
           where: {
             ...dateFilter,
@@ -142,6 +147,15 @@ export async function GET(request: Request) {
             category: "asc",
           },
         }),
+
+        prisma.userProfile.findUnique({
+          where: {
+            userId: user.id,
+          },
+          select: {
+            currency: true,
+          },
+        }),
       ]);
 
     const totalIncome =
@@ -172,6 +186,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
+        currency: profile?.currency ?? "USD",
         period: {
           startDate,
           endDate,
