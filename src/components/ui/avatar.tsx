@@ -11,7 +11,7 @@ export function Avatar({ initials, name, role, className }: AvatarProps) {
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-sm border border-border bg-surface px-[13px] py-[9px]",
+        "flex items-center gap-2 rounded-sm border border-border bg-surface px-3.25 py-2.25",
         className,
       )}
     >

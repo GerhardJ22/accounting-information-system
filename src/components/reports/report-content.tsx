@@ -17,13 +17,32 @@ function getYearStart(): string {
   return `${new Date().getFullYear()}-01-01`;
 }
 
-function formatCurrency(value: string): string {
+function formatCurrency(value: string, currency: string): string {
   const amount = Number(value);
 
-  return `$${amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  if (currency === "SGD") {
+    return `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)}`;
+  }
+
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "MYR"
+        ? "en-MY"
+        : "en-US";
+
+  const isIDR = currency === "IDR";
+
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    currencyDisplay: "symbol",
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
+  }).format(amount);
 }
 
 function formatDate(value: string): string {
@@ -105,11 +124,13 @@ function CategoryList({
   categories,
   total,
   type,
+  currency,
 }: {
   title: string;
   categories: ReportCategory[];
   total: string;
   type: "income" | "expense";
+  currency: string;
 }) {
   const isIncome = type === "income";
 
@@ -133,7 +154,7 @@ function CategoryList({
           >
             <span className="min-w-0 text-muted">{item.category}</span>
             <span className="shrink-0 font-semibold tabular-nums text-foreground">
-              {formatCurrency(item.amount)}
+              {formatCurrency(item.amount, currency)}
             </span>
           </div>
         ))
@@ -151,7 +172,7 @@ function CategoryList({
         }`}
       >
         <span>Total {title}</span>
-        <span className="tabular-nums">{formatCurrency(total)}</span>
+        <span className="tabular-nums">{formatCurrency(total, currency)}</span>
       </div>
     </div>
   );
@@ -167,6 +188,7 @@ function ProfitLossSection({
   endDate: string;
 }) {
   const { summary } = report;
+  const currency = report.currency;
   const isNetIncomePositive = Number(summary.netProfit) >= 0;
   
   const netIncomeColor = isNetIncomePositive
@@ -193,7 +215,7 @@ function ProfitLossSection({
             Total Income
           </p>
           <p className="mt-2 text-xl font-bold text-success">
-            {formatCurrency(summary.totalIncome)}
+            {formatCurrency(summary.totalIncome, currency)}
           </p>
         </div>
 
@@ -202,7 +224,7 @@ function ProfitLossSection({
             Total Expenses
           </p>
           <p className="mt-2 text-xl font-bold text-danger">
-            {formatCurrency(summary.totalExpenses)}
+            {formatCurrency(summary.totalExpenses, currency)}
           </p>
         </div>
 
@@ -215,7 +237,7 @@ function ProfitLossSection({
               Number(summary.netProfit) >= 0 ? "text-success" : "text-danger"
             }`}
           >
-            {formatCurrency(summary.netProfit)}
+            {formatCurrency(summary.netProfit, currency)}
           </p>
         </div>
 
@@ -238,6 +260,7 @@ function ProfitLossSection({
           categories={report.incomeByCategory}
           total={summary.totalIncome}
           type="income"
+          currency={currency}
         />
 
         <CategoryList
@@ -245,13 +268,14 @@ function ProfitLossSection({
           categories={report.expensesByCategory}
           total={summary.totalExpenses}
           type="expense"
+          currency={currency}
         />
       </div>
 
       <div className={`flex items-center justify-between gap-3 border-t border-border px-6 py-5 text-xs font-bold ${netIncomeColor}`}>
         <span>Net Income (Income - Expenses)</span>
         <span className="text-base tabular-nums">
-          {formatCurrency(summary.netProfit)}
+          {formatCurrency(summary.netProfit, currency)}
         </span>
       </div>
     </Card>
@@ -267,6 +291,7 @@ function CashFlowSection({
   startDate: string;
   endDate: string;
 }) {
+  const currency = report.currency;
     const isNetCashFlowPositive =
         Number(report.summary.netProfit) >= 0;
         
@@ -288,14 +313,14 @@ function CashFlowSection({
         <div className="flex items-center justify-between px-6 py-4">
           <span className="text-muted">Cash Received</span>
           <span className="font-bold tabular-nums text-success">
-            {formatCurrency(report.summary.totalIncome)}
+            {formatCurrency(report.summary.totalIncome, currency)}
           </span>
         </div>
 
         <div className="flex items-center justify-between bg-background px-6 py-4">
           <span className="text-muted">Cash Paid Out</span>
           <span className="font-bold tabular-nums text-danger">
-            {formatCurrency(report.summary.totalExpenses)}
+            {formatCurrency(report.summary.totalExpenses, currency)}
           </span>
         </div>
 
@@ -306,7 +331,7 @@ function CashFlowSection({
                 isNetCashFlowPositive ? "text-success" : "text-danger"
             }`}
             >
-            {formatCurrency(report.summary.netProfit)}
+            {formatCurrency(report.summary.netProfit, currency)}
           </span>
         </div>
       </div>
