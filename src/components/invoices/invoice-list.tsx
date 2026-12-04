@@ -45,15 +45,35 @@ function formatDate(date: string) {
   });
 }
 
-function formatAmount(amount: string) {
-  return Number(amount).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function formatAmount(amount: string, currency: string) {
+  const value = Number(amount);
+
+  if (currency === "SGD") {
+    return `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value)}`;
+  }
+
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "MYR"
+        ? "en-MY"
+        : "en-US";
+
+  const isIDR = currency === "IDR";
+
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
+  }).format(value);
 }
 
 export function InvoiceList() {
-  const { invoices, loading, error, refetch } = useInvoices();
+  const { invoices, currency, loading, error, refetch } = useInvoices();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
@@ -122,7 +142,7 @@ export function InvoiceList() {
       align: "right",
       cell: (invoice) => (
         <span className="font-semibold tabular-nums text-foreground">
-          {formatAmount(invoice.totalAmount)}
+          {formatAmount(invoice.totalAmount, currency)}
         </span>
       ),
     },
@@ -157,12 +177,23 @@ export function InvoiceList() {
       key: "actions",
       header: "ACTIONS",
       cell: (invoice) => (
-        <Link
-          href={`/invoices/${invoice.id}`}
-          className="text-xs font-semibold text-brand hover:underline"
-        >
-          View
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/invoices/${invoice.id}`}
+            className="text-xs font-semibold text-brand hover:underline"
+          >
+            View
+          </Link>
+
+          {invoice.status !== "Paid" && (
+            <Link
+              href={`/invoices/${invoice.id}/edit`}
+              className="text-xs font-semibold text-muted hover:text-brand hover:underline"
+            >
+              Edit
+            </Link>
+          )}
+        </div>
       ),
     },
   ];

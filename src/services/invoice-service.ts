@@ -10,6 +10,7 @@ import type {
 } from "@/types/invoice";
 
 export function useInvoices() {
+  const [currency, setCurrency] = useState("USD");
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +27,7 @@ export function useInvoices() {
       }
 
       const result: InvoiceApiResponse = await response.json();
+      setCurrency(result.currency);
 
       setInvoices(result.data);
     } catch (err) {
@@ -192,6 +194,7 @@ export function useInvoices() {
 
     return {
     invoices,
+    currency,
     loading,
     error,
     refetch: fetchInvoices,
