@@ -39,11 +39,31 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString();
 }
 
-function formatAmount(value: string) {
-  return Number(value).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+function formatAmount(value: string, currency: string) {
+  const amount = Number(value);
+
+  if (currency === "SGD") {
+    return `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)}`;
+  }
+
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "MYR"
+        ? "en-MY"
+        : "en-US";
+
+  const isIDR = currency === "IDR";
+
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
+  }).format(amount);
 }
 
 const inputClass =
@@ -52,6 +72,7 @@ const inputClass =
 export function TransactionManagement() {
   const {
     transactions,
+    currency,
     loading,
     error,
     refetch,
@@ -360,7 +381,7 @@ export function TransactionManagement() {
           }`}
         >
           {transaction.type === "Income" ? "+" : "-"}
-          {formatAmount(transaction.amount)}
+          {formatAmount(transaction.amount, currency)}
         </span>
       ),
     },

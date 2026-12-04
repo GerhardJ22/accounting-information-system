@@ -33,6 +33,7 @@ export type UpdateTransactionInput = CreateTransactionInput;
 
 export interface TransactionApiResponse {
   success: true;
+  currency: string;
   data: Transaction[];
 }
 
