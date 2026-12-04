@@ -58,6 +58,11 @@ export async function GET() {
       );
     }
 
+    const profile = await prisma.userProfile.findUnique({
+      where: { userId: user.id },
+      select: { currency: true },
+    });
+
     const invoices = await prisma.invoice.findMany({
       where: {
         userId: user.id,
@@ -101,6 +106,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      currency: profile?.currency ?? "USD",
       data: formattedInvoices,
     });
   } catch (error) {
