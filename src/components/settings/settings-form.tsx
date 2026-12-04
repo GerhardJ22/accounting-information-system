@@ -19,8 +19,11 @@ const inputClass =
 
 const currencyOptions = [
   { value: "USD", label: "USD - US Dollar" },
-  { value: "MYR", label: "MYR - Malaysian Ringgit" },
   { value: "IDR", label: "IDR - Indonesian Rupiah" },
+  { value: "MYR", label: "MYR - Malaysian Ringgit" },
+  { value: "SGD", label: "SGD - Singapore Dollar" },
+  { value: "EUR", label: "EUR - Euro" },
+  { value: "GBP", label: "GBP - Pound Sterling" },
 ];
 
 export function SettingsForm() {
