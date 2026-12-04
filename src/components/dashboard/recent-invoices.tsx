@@ -62,9 +62,29 @@ function formatDate(value: string) {
 }
 
 function formatAmount(amount: string, currency: string) {
-  return new Intl.NumberFormat("en-US", {
+  if (currency === "SGD") {
+    return `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Number(amount))}`;
+  }
+  
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "SGD"
+        ? "en-SG"
+        : currency === "MYR"
+          ? "en-MY"
+          : "en-US";
+
+  const isIDR = currency === "IDR";
+
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
   }).format(Number(amount));
 }
 

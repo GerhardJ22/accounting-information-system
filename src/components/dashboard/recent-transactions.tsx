@@ -42,9 +42,31 @@ const formatAmount = (
   type: Transaction["type"],
   currency: string,
 ) => {
-  const value = new Intl.NumberFormat("en-US", {
+  if (currency === "SGD") {
+    const value = `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Math.abs(Number(amount)))}`;
+
+    return type === "Income" ? `+${value}` : `-${value}`;
+  }
+  
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "SGD"
+        ? "en-SG"
+        : currency === "MYR"
+          ? "en-MY"
+          : "en-US";
+
+  const isIDR = currency === "IDR";
+
+  const value = new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
   }).format(Math.abs(Number(amount)));
 
   return type === "Income" ? `+${value}` : `-${value}`;
