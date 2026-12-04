@@ -42,6 +42,7 @@ export interface CreateInvoiceInput {
 
 export interface InvoiceApiResponse {
   success: true;
+  currency: string;
   data: Invoice[];
 }
 

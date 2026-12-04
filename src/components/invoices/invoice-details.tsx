@@ -209,6 +209,13 @@ export function InvoiceDetails({ invoiceId }: InvoiceDetailsProps) {
         <div className="flex flex-wrap gap-2">
           {isUnpaid && (
             <>
+              <Link
+                href={`/invoices/${invoice.id}/edit`}
+                className="inline-flex items-center justify-center rounded-sm border border-border bg-surface px-4 py-2 text-xs font-semibold text-foreground hover:border-brand hover:text-brand"
+              >
+                Edit Invoice
+              </Link>
+
               <Button
                 variant="primary"
                 onClick={() => {
