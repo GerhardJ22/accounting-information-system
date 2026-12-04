@@ -20,14 +20,28 @@ function getYearStart(): string {
 function formatCurrency(value: string, currency: string): string {
   const amount = Number(value);
 
-  const locale = currency === "IDR" ? "id-ID" : "en-US";
+  if (currency === "SGD") {
+    return `S$${new Intl.NumberFormat("en-SG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount)}`;
+  }
+
+  const locale =
+    currency === "IDR"
+      ? "id-ID"
+      : currency === "MYR"
+        ? "en-MY"
+        : "en-US";
+
+  const isIDR = currency === "IDR";
 
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     currencyDisplay: "symbol",
-    minimumFractionDigits: currency === "IDR" ? 0 : 2,
-    maximumFractionDigits: currency === "IDR" ? 0 : 2,
+    minimumFractionDigits: isIDR ? 0 : 2,
+    maximumFractionDigits: isIDR ? 0 : 2,
   }).format(amount);
 }
 
