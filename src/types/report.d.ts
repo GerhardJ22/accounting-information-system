@@ -17,6 +17,7 @@ export interface ReportCategory {
 }
 
 export interface ReportData {
+  currency: string;
   period: ReportPeriod;
   summary: ReportSummary;
   incomeByCategory: ReportCategory[];
