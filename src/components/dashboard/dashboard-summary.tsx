@@ -93,9 +93,29 @@ export function DashboardSummary({period}: DashboardSummaryProps) {
 
   const formatCurrency = (amount: string) => {
     try {
-      return new Intl.NumberFormat("en-US", {
+      if (data.currency === "SGD") {
+        return `S$${new Intl.NumberFormat("en-SG", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(Number(amount))}`;
+      }
+      const locale =
+        data.currency === "IDR"
+          ? "id-ID"
+          : data.currency === "SGD"
+            ? "en-SG"
+            : data.currency === "MYR"
+              ? "en-MY"
+              : "en-US";
+
+      const isIDR = data.currency === "IDR";
+
+      return new Intl.NumberFormat(locale, {
         style: "currency",
         currency: data.currency,
+        currencyDisplay: "symbol",
+        minimumFractionDigits: isIDR ? 0 : 2,
+        maximumFractionDigits: isIDR ? 0 : 2,
       }).format(Number(amount));
     } catch {
       return `${data.currency} ${amount}`;
